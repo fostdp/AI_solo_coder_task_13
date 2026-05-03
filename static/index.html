@@ -1,0 +1,1976 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>细胞内部探索 - 3D交互小游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #0c1445 0%, #1a1a2e 50%, #16213e 100%);
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+
+        .ui-panel {
+            position: fixed;
+            background: rgba(20, 30, 60, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+            border-radius: 12px;
+            color: #e0e8ff;
+            z-index: 100;
+        }
+
+        #score-panel {
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            min-width: 160px;
+            text-align: center;
+        }
+
+        #score-panel h3 {
+            font-size: 14px;
+            color: #8fb4ff;
+            margin-bottom: 8px;
+        }
+
+        #score-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        #stats-panel {
+            font-size: 12px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-around;
+            gap: 10px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #4ade80;
+        }
+
+        #info-panel {
+            top: 120px;
+            right: 20px;
+            width: 300px;
+            max-width: 40%;
+            padding: 20px;
+            display: none;
+            transition: all 0.3s ease;
+        }
+
+        #info-panel.visible {
+            display: block;
+            animation: slideInRight 0.3s ease;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        #organelle-name {
+            font-size: 20px;
+            font-weight: bold;
+            color: #60a5fa;
+            margin-bottom: 10px;
+        }
+
+        #organelle-desc {
+            font-size: 14px;
+            line-height: 1.8;
+            color: #c7d2fe;
+        }
+
+        #close-info {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 24px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        #close-info:hover {
+            color: #e0e8ff;
+        }
+
+        #question-panel {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 600px;
+            padding: 20px;
+            display: none;
+            text-align: center;
+            z-index: 110;
+        }
+
+        #question-panel.visible {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        #question-type {
+            font-size: 12px;
+            color: #f59e0b;
+            margin-bottom: 8px;
+        }
+
+        #question-text {
+            font-size: 18px;
+            font-weight: bold;
+            color: #e0e8ff;
+            margin-bottom: 15px;
+        }
+
+        #question-hint {
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        #options-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .option-btn {
+            padding: 10px 20px;
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            border-radius: 8px;
+            color: #93c5fd;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        .option-btn:hover {
+            background: rgba(59, 130, 246, 0.4);
+            border-color: rgba(59, 130, 246, 0.8);
+        }
+
+        #mode-toggle {
+            top: 20px;
+            left: 20px;
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #mode-toggle:hover {
+            background: rgba(59, 130, 246, 0.4);
+        }
+
+        #mode-text {
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        #mode-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4ade80;
+        }
+
+        #mode-indicator.quiz {
+            background: #f59e0b;
+        }
+
+        #feedback {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 200;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        #feedback.correct {
+            color: #4ade80;
+            text-shadow: 0 0 20px rgba(74, 222, 128, 0.8);
+        }
+
+        #feedback.wrong {
+            color: #f87171;
+            text-shadow: 0 0 20px rgba(248, 113, 113, 0.8);
+        }
+
+        #feedback.show {
+            opacity: 1;
+            animation: pulse 0.5s ease;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.2); }
+        }
+
+        #game-over-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 15, 30, 0.95);
+            z-index: 300;
+            display: none;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        #game-over-panel.visible {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .game-over-content {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .result-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .result-header h1 {
+            font-size: 36px;
+            color: #ffd700;
+            margin-bottom: 20px;
+        }
+
+        .result-stats {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .result-stat {
+            text-align: center;
+            padding: 20px;
+            background: rgba(59, 130, 246, 0.1);
+            border-radius: 12px;
+            min-width: 140px;
+        }
+
+        .result-stat-label {
+            font-size: 12px;
+            color: #8fb4ff;
+            margin-bottom: 8px;
+        }
+
+        .result-stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #e0e8ff;
+        }
+
+        .result-stat-value.gold {
+            color: #ffd700;
+        }
+
+        .result-stat-value.green {
+            color: #4ade80;
+        }
+
+        .leaderboard-section {
+            margin-top: 40px;
+        }
+
+        .leaderboard-section h2 {
+            font-size: 20px;
+            color: #8fb4ff;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .leaderboard-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .leaderboard-tab {
+            padding: 8px 16px;
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 8px;
+            color: #93c5fd;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+        }
+
+        .leaderboard-tab.active {
+            background: rgba(59, 130, 246, 0.5);
+            border-color: rgba(59, 130, 246, 0.8);
+        }
+
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(20, 30, 60, 0.5);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .leaderboard-table th,
+        .leaderboard-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid rgba(100, 150, 255, 0.1);
+        }
+
+        .leaderboard-table th {
+            background: rgba(59, 130, 246, 0.2);
+            color: #8fb4ff;
+            font-weight: normal;
+            font-size: 12px;
+        }
+
+        .leaderboard-table td {
+            color: #c7d2fe;
+            font-size: 14px;
+        }
+
+        .rank-num {
+            font-weight: bold;
+        }
+
+        .rank-num.gold {
+            color: #ffd700;
+        }
+
+        .rank-num.silver {
+            color: #c0c0c0;
+        }
+
+        .rank-num.bronze {
+            color: #cd7f32;
+        }
+
+        .action-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: none;
+        }
+
+        .action-btn.primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+        }
+
+        .action-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .action-btn.secondary {
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            color: #93c5fd;
+        }
+
+        .action-btn.secondary:hover {
+            background: rgba(59, 130, 246, 0.4);
+        }
+
+        #start-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 15, 30, 0.95);
+            z-index: 400;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #start-panel.hidden {
+            display: none;
+        }
+
+        .start-content {
+            text-align: center;
+            max-width: 500px;
+        }
+
+        .start-content h1 {
+            font-size: 42px;
+            color: #60a5fa;
+            margin-bottom: 10px;
+            text-shadow: 0 0 30px rgba(96, 165, 250, 0.5);
+        }
+
+        .start-content h2 {
+            font-size: 18px;
+            color: #8fb4ff;
+            margin-bottom: 30px;
+            font-weight: normal;
+        }
+
+        .instructions {
+            text-align: left;
+            background: rgba(59, 130, 246, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+
+        .instructions h3 {
+            font-size: 14px;
+            color: #f59e0b;
+            margin-bottom: 15px;
+        }
+
+        .instructions ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .instructions li {
+            color: #c7d2fe;
+            font-size: 13px;
+            margin-bottom: 10px;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .instructions li::before {
+            content: "▸";
+            position: absolute;
+            left: 0;
+            color: #4ade80;
+        }
+
+        .name-input {
+            margin-bottom: 30px;
+        }
+
+        .name-input label {
+            display: block;
+            font-size: 13px;
+            color: #8fb4ff;
+            margin-bottom: 8px;
+        }
+
+        .name-input input {
+            width: 100%;
+            max-width: 300px;
+            padding: 12px 20px;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 8px;
+            color: #e0e8ff;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .name-input input::placeholder {
+            color: #64748b;
+        }
+
+        .name-input input:focus {
+            outline: none;
+            border-color: rgba(59, 130, 246, 0.8);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+        }
+
+        .question-count {
+            margin-bottom: 30px;
+        }
+
+        .question-count label {
+            display: block;
+            font-size: 13px;
+            color: #8fb4ff;
+            margin-bottom: 10px;
+        }
+
+        .count-options {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .count-option {
+            padding: 8px 20px;
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 8px;
+            color: #93c5fd;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+        }
+
+        .count-option:hover,
+        .count-option.selected {
+            background: rgba(59, 130, 246, 0.5);
+            border-color: rgba(59, 130, 246, 0.8);
+        }
+
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #60a5fa;
+            font-size: 18px;
+            z-index: 500;
+        }
+
+        @media (max-width: 600px) {
+            #score-panel {
+                top: 10px;
+                right: 10px;
+                padding: 10px 15px;
+                min-width: 120px;
+            }
+
+            #score-value {
+                font-size: 28px;
+            }
+
+            #mode-toggle {
+                top: 10px;
+                left: 10px;
+                padding: 8px 12px;
+            }
+
+            #mode-text {
+                font-size: 12px;
+            }
+
+            .start-content h1 {
+                font-size: 32px;
+            }
+
+            .result-stats {
+                gap: 15px;
+            }
+
+            .result-stat {
+                min-width: 100px;
+                padding: 15px;
+            }
+
+            .result-stat-value {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">正在加载 3D 细胞模型...</div>
+    
+    <div id="canvas-container"></div>
+
+    <div id="start-panel">
+        <div class="start-content">
+            <h1>🔬 细胞内部探索</h1>
+            <h2>3D 交互学习游戏</h2>
+            
+            <div class="instructions">
+                <h3>📖 游戏说明</h3>
+                <ul>
+                    <li>探索模式：拖拽旋转、滚轮缩放，点击细胞器查看功能介绍</li>
+                    <li>问答模式：根据问题点击正确的细胞器来答题</li>
+                    <li>答对加分，答错不扣分，挑战最高分！</li>
+                    <li>支持触摸操作：单指拖拽旋转，双指缩放</li>
+                </ul>
+            </div>
+            
+            <div class="name-input">
+                <label for="player-name">你的名字（计入排行榜）</label>
+                <input type="text" id="player-name" placeholder="输入你的名字" maxlength="20">
+            </div>
+            
+            <div class="question-count">
+                <label>选择题目数量</label>
+                <div class="count-options">
+                    <div class="count-option selected" data-count="5">5 题</div>
+                    <div class="count-option" data-count="10">10 题</div>
+                    <div class="count-option" data-count="15">15 题</div>
+                    <div class="count-option" data-count="20">20 题</div>
+                </div>
+            </div>
+            
+            <button class="action-btn primary" id="start-btn">开始探索</button>
+        </div>
+    </div>
+
+    <div id="mode-toggle" class="ui-panel">
+        <div id="mode-indicator"></div>
+        <span id="mode-text">探索模式</span>
+    </div>
+
+    <div id="score-panel" class="ui-panel">
+        <h3>得分</h3>
+        <div id="score-value">0</div>
+        <div id="stats-panel">
+            <div class="stat-item">
+                <div class="stat-value" id="correct-count">0</div>
+                <div style="font-size: 10px; color: #64748b;">答对</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="total-count">0</div>
+                <div style="font-size: 10px; color: #64748b;">已答</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="accuracy">0%</div>
+                <div style="font-size: 10px; color: #64748b;">正确率</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="question-panel" class="ui-panel">
+        <div id="question-type">问答模式</div>
+        <div id="question-text">哪个细胞器负责产生能量？</div>
+        <div id="question-hint">点击正确的细胞器来作答</div>
+        <div id="options-container"></div>
+    </div>
+
+    <div id="info-panel" class="ui-panel">
+        <button id="close-info">&times;</button>
+        <div id="organelle-name">细胞核</div>
+        <div id="organelle-desc">细胞核是细胞的控制中心，包含遗传物质DNA，负责调控基因表达和细胞活动。</div>
+    </div>
+
+    <div id="feedback"></div>
+
+    <div id="game-over-panel">
+        <div class="game-over-content">
+            <div class="result-header">
+                <h1>🎉 游戏结束</h1>
+            </div>
+            
+            <div class="result-stats">
+                <div class="result-stat">
+                    <div class="result-stat-label">最终得分</div>
+                    <div class="result-stat-value gold" id="final-score">0</div>
+                </div>
+                <div class="result-stat">
+                    <div class="result-stat-label">答对题数</div>
+                    <div class="result-stat-value" id="final-correct">0</div>
+                </div>
+                <div class="result-stat">
+                    <div class="result-stat-label">正确率</div>
+                    <div class="result-stat-value green" id="final-accuracy">0%</div>
+                </div>
+                <div class="result-stat">
+                    <div class="result-stat-label">用时</div>
+                    <div class="result-stat-value" id="final-time">0秒</div>
+                </div>
+            </div>
+            
+            <div class="leaderboard-section">
+                <h2>🏆 排行榜</h2>
+                <div class="leaderboard-tabs">
+                    <div class="leaderboard-tab active" data-type="score">按得分</div>
+                    <div class="leaderboard-tab" data-type="accuracy">按正确率</div>
+                </div>
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>玩家</th>
+                            <th>得分</th>
+                            <th>正确率</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="action-buttons">
+                <button class="action-btn primary" id="restart-btn">再玩一次</button>
+                <button class="action-btn secondary" id="explore-btn">自由探索</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        const OrganelleData = (function() {
+            const _organelleData = {
+                nucleus: {
+                    name: '细胞核',
+                    desc: '细胞核是细胞的控制中心，包含遗传物质DNA，负责调控基因表达、细胞分裂和所有细胞活动。',
+                    color: 0x8b5cf6,
+                    questions: [
+                        { text: '哪个细胞器是细胞的控制中心？', type: 'direct' },
+                        { text: '遗传物质DNA主要储存在哪里？', type: 'direct' }
+                    ]
+                },
+                mitochondria: {
+                    name: '线粒体',
+                    desc: '线粒体是细胞的"能量工厂"，通过呼吸作用将营养物质转化为ATP，为细胞提供能量。',
+                    color: 0xf59e0b,
+                    questions: [
+                        { text: '哪个细胞器被称为"能量工厂"？', type: 'direct' },
+                        { text: '细胞呼吸作用主要发生在哪个细胞器？', type: 'direct' }
+                    ]
+                },
+                endoplasmic: {
+                    name: '内质网',
+                    desc: '内质网是细胞内的膜系统，分为粗面内质网（附着核糖体，合成蛋白质）和滑面内质网（合成脂质）。',
+                    color: 0x3b82f6,
+                    questions: [
+                        { text: '哪个细胞器负责合成蛋白质和脂质？', type: 'direct' },
+                        { text: '附着核糖体的膜结构是什么？', type: 'direct' }
+                    ]
+                },
+                golgi: {
+                    name: '高尔基体',
+                    desc: '高尔基体负责加工、修饰、分类和包装蛋白质和脂质，然后将它们运送到细胞的特定部位或分泌到细胞外。',
+                    color: 0x10b981,
+                    questions: [
+                        { text: '哪个细胞器负责加工和包装蛋白质？', type: 'direct' },
+                        { text: '细胞内的"邮局"指的是哪个细胞器？', type: 'direct' }
+                    ]
+                }
+            };
+
+            const _allQuestions = [];
+            Object.keys(_organelleData).forEach(key => {
+                _organelleData[key].questions.forEach(q => {
+                    _allQuestions.push({ ...q, answer: key });
+                });
+            });
+
+            return {
+                getInfo: function(type) {
+                    return _organelleData[type] || null;
+                },
+
+                getAllTypes: function() {
+                    return Object.keys(_organelleData);
+                },
+
+                getColor: function(type) {
+                    return _organelleData[type] ? _organelleData[type].color : null;
+                },
+
+                getName: function(type) {
+                    return _organelleData[type] ? _organelleData[type].name : null;
+                },
+
+                getDescription: function(type) {
+                    return _organelleData[type] ? _organelleData[type].desc : null;
+                },
+
+                getAllQuestions: function() {
+                    return [..._allQuestions];
+                },
+
+                getQuestionsByType: function(type) {
+                    return _organelleData[type] ? [..._organelleData[type].questions] : [];
+                },
+
+                addOrganelle: function(type, data) {
+                    if (!_organelleData[type]) {
+                        _organelleData[type] = {
+                            name: data.name || type,
+                            desc: data.desc || '',
+                            color: data.color || 0xffffff,
+                            questions: data.questions || []
+                        };
+                        _organelleData[type].questions.forEach(q => {
+                            _allQuestions.push({ ...q, answer: type });
+                        });
+                        return true;
+                    }
+                    return false;
+                },
+
+                removeOrganelle: function(type) {
+                    if (_organelleData[type]) {
+                        delete _organelleData[type];
+                        for (let i = _allQuestions.length - 1; i >= 0; i--) {
+                            if (_allQuestions[i].answer === type) {
+                                _allQuestions.splice(i, 1);
+                            }
+                        }
+                        return true;
+                    }
+                    return false;
+                }
+            };
+        })();
+
+        const ScoreSystem = (function() {
+            let _score = 0;
+            let _correctCount = 0;
+            let _totalQuestions = 0;
+            let _pointsPerCorrect = 100;
+            let _updateCallbacks = [];
+
+            function _notifyUpdate() {
+                const stats = {
+                    score: _score,
+                    correctCount: _correctCount,
+                    totalQuestions: _totalQuestions,
+                    accuracy: _totalQuestions > 0 ? (_correctCount / _totalQuestions) * 100 : 0
+                };
+                _updateCallbacks.forEach(callback => callback(stats));
+            }
+
+            return {
+                addScore: function(points) {
+                    _score += points;
+                    _notifyUpdate();
+                    return _score;
+                },
+
+                incrementCorrect: function() {
+                    _correctCount++;
+                    _score += _pointsPerCorrect;
+                    _notifyUpdate();
+                    return { correctCount: _correctCount, score: _score };
+                },
+
+                incrementTotal: function() {
+                    _totalQuestions++;
+                    _notifyUpdate();
+                    return _totalQuestions;
+                },
+
+                getScore: function() {
+                    return _score;
+                },
+
+                getCorrectCount: function() {
+                    return _correctCount;
+                },
+
+                getTotalQuestions: function() {
+                    return _totalQuestions;
+                },
+
+                getAccuracy: function() {
+                    return _totalQuestions > 0 ? Math.round((_correctCount / _totalQuestions) * 100) : 0;
+                },
+
+                getStats: function() {
+                    return {
+                        score: _score,
+                        correctCount: _correctCount,
+                        totalQuestions: _totalQuestions,
+                        accuracy: this.getAccuracy()
+                    };
+                },
+
+                setPointsPerCorrect: function(points) {
+                    _pointsPerCorrect = points;
+                },
+
+                getPointsPerCorrect: function() {
+                    return _pointsPerCorrect;
+                },
+
+                reset: function() {
+                    _score = 0;
+                    _correctCount = 0;
+                    _totalQuestions = 0;
+                    _notifyUpdate();
+                },
+
+                onUpdate: function(callback) {
+                    if (typeof callback === 'function') {
+                        _updateCallbacks.push(callback);
+                    }
+                },
+
+                offUpdate: function(callback) {
+                    const index = _updateCallbacks.indexOf(callback);
+                    if (index > -1) {
+                        _updateCallbacks.splice(index, 1);
+                    }
+                }
+            };
+        })();
+
+        const QuizSystem = (function() {
+            let _targetQuestionCount = 10;
+            let _usedQuestionIndices = [];
+            let _currentQuestion = null;
+            let _currentQuestionType = 'direct';
+            let _selectedOption = null;
+            let _choiceThreshold = 0.4;
+            let _questionCallbacks = {
+                onDirectQuestion: null,
+                onChoiceQuestion: null
+            };
+
+            function _getRandomQuestions(avoidUsed = true) {
+                const allQuestions = OrganelleData.getAllQuestions();
+                if (!avoidUsed || _usedQuestionIndices.length >= allQuestions.length) {
+                    _usedQuestionIndices = [];
+                }
+                
+                return allQuestions.filter((q, i) => !_usedQuestionIndices.includes(i));
+            }
+
+            function _shouldBeChoiceQuestion() {
+                return Math.random() < _choiceThreshold;
+            }
+
+            return {
+                setTargetCount: function(count) {
+                    _targetQuestionCount = count;
+                },
+
+                getTargetCount: function() {
+                    return _targetQuestionCount;
+                },
+
+                getAnsweredCount: function() {
+                    return ScoreSystem.getTotalQuestions();
+                },
+
+                getRemainingCount: function() {
+                    return _targetQuestionCount - ScoreSystem.getTotalQuestions();
+                },
+
+                hasMoreQuestions: function() {
+                    return ScoreSystem.getTotalQuestions() < _targetQuestionCount;
+                },
+
+                nextQuestion: function() {
+                    if (!this.hasMoreQuestions()) {
+                        return null;
+                    }
+
+                    const availableQuestions = _getRandomQuestions();
+                    const allQuestions = OrganelleData.getAllQuestions();
+                    
+                    const randomIndex = Math.floor(Math.random() * availableQuestions.length);
+                    const selectedQuestion = availableQuestions[randomIndex];
+                    const originalIndex = allQuestions.indexOf(selectedQuestion);
+                    
+                    _usedQuestionIndices.push(originalIndex);
+                    _currentQuestion = selectedQuestion;
+                    _selectedOption = null;
+
+                    if (_shouldBeChoiceQuestion()) {
+                        _currentQuestionType = 'choice';
+                        if (_questionCallbacks.onChoiceQuestion) {
+                            _questionCallbacks.onChoiceQuestion(selectedQuestion);
+                        }
+                    } else {
+                        _currentQuestionType = 'direct';
+                        if (_questionCallbacks.onDirectQuestion) {
+                            _questionCallbacks.onDirectQuestion(selectedQuestion);
+                        }
+                    }
+
+                    return {
+                        question: selectedQuestion,
+                        type: _currentQuestionType
+                    };
+                },
+
+                getCurrentQuestion: function() {
+                    return _currentQuestion ? { ..._currentQuestion } : null;
+                },
+
+                getCurrentQuestionType: function() {
+                    return _currentQuestionType;
+                },
+
+                selectOption: function(optionType) {
+                    _selectedOption = optionType;
+                    return _selectedOption;
+                },
+
+                getSelectedOption: function() {
+                    return _selectedOption;
+                },
+
+                clearSelection: function() {
+                    _selectedOption = null;
+                },
+
+                checkAnswer: function(clickedType) {
+                    if (!_currentQuestion) {
+                        return { valid: false, error: 'No active question' };
+                    }
+
+                    if (_currentQuestionType === 'choice' && !_selectedOption) {
+                        return { valid: false, error: 'Option not selected', type: 'no_option' };
+                    }
+
+                    if (_currentQuestionType === 'choice') {
+                        if (_selectedOption !== clickedType) {
+                            return { valid: false, error: 'Option mismatch', type: 'mismatch' };
+                        }
+                    }
+
+                    const isCorrect = clickedType === _currentQuestion.answer;
+                    
+                    ScoreSystem.incrementTotal();
+                    
+                    if (isCorrect) {
+                        ScoreSystem.incrementCorrect();
+                    }
+
+                    return {
+                        valid: true,
+                        correct: isCorrect,
+                        correctAnswer: _currentQuestion.answer,
+                        clickedAnswer: clickedType
+                    };
+                },
+
+                generateOptions: function(correctAnswer) {
+                    const allTypes = OrganelleData.getAllTypes();
+                    const options = [correctAnswer];
+                    
+                    while (options.length < 4) {
+                        const randomType = allTypes[Math.floor(Math.random() * allTypes.length)];
+                        if (!options.includes(randomType)) {
+                            options.push(randomType);
+                        }
+                    }
+                    
+                    options.sort(() => Math.random() - 0.5);
+                    return options;
+                },
+
+                setChoiceThreshold: function(threshold) {
+                    _choiceThreshold = Math.max(0, Math.min(1, threshold));
+                },
+
+                getChoiceThreshold: function() {
+                    return _choiceThreshold;
+                },
+
+                onDirectQuestion: function(callback) {
+                    _questionCallbacks.onDirectQuestion = callback;
+                },
+
+                onChoiceQuestion: function(callback) {
+                    _questionCallbacks.onChoiceQuestion = callback;
+                },
+
+                reset: function() {
+                    _usedQuestionIndices = [];
+                    _currentQuestion = null;
+                    _currentQuestionType = 'direct';
+                    _selectedOption = null;
+                    ScoreSystem.reset();
+                }
+            };
+        })();
+
+        let gameMode = 'explore';
+        let playerName = '匿名玩家';
+        let gameStartTime = 0;
+
+        let scene, camera, renderer, controls;
+        let organelles = {};
+        let highlightedOrganelle = null;
+        let raycaster, mouse;
+        let animationId;
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            
+            camera = new THREE.PerspectiveCamera(
+                60,
+                window.innerWidth / window.innerHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(0, 2, 8);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0x404080, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 5);
+            scene.add(directionalLight);
+
+            const pointLight1 = new THREE.PointLight(0x60a5fa, 0.5, 20);
+            pointLight1.position.set(-5, 0, 5);
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0xf59e0b, 0.3, 20);
+            pointLight2.position.set(5, 0, -5);
+            scene.add(pointLight2);
+
+            createCell();
+            createFloatingParticles();
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            setupControls();
+            setupEventListeners();
+
+            animate();
+
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function createCell() {
+            const membraneGeo = new THREE.SphereGeometry(2.5, 64, 64);
+            const membraneMat = new THREE.MeshPhongMaterial({
+                color: 0x6366f1,
+                transparent: true,
+                opacity: 0.15,
+                side: THREE.DoubleSide,
+                shininess: 100
+            });
+            const membrane = new THREE.Mesh(membraneGeo, membraneMat);
+            scene.add(membrane);
+
+            const membraneWireGeo = new THREE.SphereGeometry(2.55, 32, 32);
+            const membraneWireMat = new THREE.MeshBasicMaterial({
+                color: 0x818cf8,
+                transparent: true,
+                opacity: 0.3,
+                wireframe: true
+            });
+            const membraneWire = new THREE.Mesh(membraneWireGeo, membraneWireMat);
+            scene.add(membraneWire);
+
+            const nucleusGeo = new THREE.SphereGeometry(0.8, 32, 32);
+            const nucleusMat = new THREE.MeshPhongMaterial({
+                color: OrganelleData.getColor('nucleus'),
+                transparent: true,
+                opacity: 0.9,
+                shininess: 50
+            });
+            const nucleus = new THREE.Mesh(nucleusGeo, nucleusMat);
+            nucleus.position.set(0, 0, 0);
+            nucleus.userData = { type: 'nucleus' };
+            scene.add(nucleus);
+            organelles.nucleus = nucleus;
+
+            const nucleolusGeo = new THREE.SphereGeometry(0.25, 16, 16);
+            const nucleolusMat = new THREE.MeshPhongMaterial({
+                color: 0x7c3aed,
+                transparent: true,
+                opacity: 0.8
+            });
+            const nucleolus = new THREE.Mesh(nucleolusGeo, nucleolusMat);
+            nucleolus.position.set(0.2, 0.1, 0.3);
+            nucleus.add(nucleolus);
+
+            for (let i = 0; i < 6; i++) {
+                const mitoGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.5, 16);
+                const mitoMat = new THREE.MeshPhongMaterial({
+                    color: OrganelleData.getColor('mitochondria'),
+                    transparent: true,
+                    opacity: 0.85,
+                    shininess: 60
+                });
+                const mito = new THREE.Mesh(mitoGeo, mitoMat);
+                
+                const angle = (i / 6) * Math.PI * 2;
+                const radius = 1.2 + Math.random() * 0.5;
+                mito.position.set(
+                    Math.cos(angle) * radius,
+                    (Math.random() - 0.5) * 1.5,
+                    Math.sin(angle) * radius
+                );
+                mito.rotation.set(
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI
+                );
+                mito.userData = { type: 'mitochondria' };
+                scene.add(mito);
+                
+                if (!organelles.mitochondria) organelles.mitochondria = [];
+                organelles.mitochondria.push(mito);
+            }
+
+            const erGroup = new THREE.Group();
+            for (let i = 0; i < 8; i++) {
+                const tubeGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.2, 8);
+                const tubeMat = new THREE.MeshPhongMaterial({
+                    color: OrganelleData.getColor('endoplasmic'),
+                    transparent: true,
+                    opacity: 0.7
+                });
+                const tube = new THREE.Mesh(tubeGeo, tubeMat);
+                tube.position.set(
+                    -1.2 + i * 0.3,
+                    0.3 + Math.sin(i * 0.5) * 0.2,
+                    Math.cos(i * 0.3) * 0.3
+                );
+                tube.rotation.z = 0.3;
+                tube.rotation.x = Math.sin(i * 0.8) * 0.3;
+                erGroup.add(tube);
+            }
+            erGroup.position.set(0.8, 0, 0);
+            erGroup.userData = { type: 'endoplasmic' };
+            scene.add(erGroup);
+            organelles.endoplasmic = erGroup;
+
+            const golgiGroup = new THREE.Group();
+            for (let i = 0; i < 5; i++) {
+                const discGeo = new THREE.CylinderGeometry(0.4 - i * 0.05, 0.4 - i * 0.05, 0.08, 32);
+                const discMat = new THREE.MeshPhongMaterial({
+                    color: OrganelleData.getColor('golgi'),
+                    transparent: true,
+                    opacity: 0.85,
+                    shininess: 40
+                });
+                const disc = new THREE.Mesh(discGeo, discMat);
+                disc.position.set(0, i * 0.15 - 0.3, 0);
+                golgiGroup.add(disc);
+            }
+            golgiGroup.position.set(-1.5, 0.5, -0.5);
+            golgiGroup.rotation.z = 0.2;
+            golgiGroup.userData = { type: 'golgi' };
+            scene.add(golgiGroup);
+            organelles.golgi = golgiGroup;
+        }
+
+        function createFloatingParticles() {
+            const particleCount = 200;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            
+            for (let i = 0; i < particleCount; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                const r = 2.2 + Math.random() * 0.3;
+                
+                positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                positions[i * 3 + 2] = r * Math.cos(phi);
+                
+                const colorChoice = Math.random();
+                if (colorChoice < 0.33) {
+                    colors[i * 3] = 0.38; colors[i * 3 + 1] = 0.51; colors[i * 3 + 2] = 0.98;
+                } else if (colorChoice < 0.66) {
+                    colors[i * 3] = 0.96; colors[i * 3 + 1] = 0.62; colors[i * 3 + 2] = 0.04;
+                } else {
+                    colors[i * 3] = 0.06; colors[i * 3 + 1] = 0.73; colors[i * 3 + 2] = 0.51;
+                }
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            
+            const material = new THREE.PointsMaterial({
+                size: 0.03,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.6
+            });
+            
+            const particles = new THREE.Points(geometry, material);
+            particles.userData = { type: 'particles', rotationSpeed: 0.001 };
+            scene.add(particles);
+        }
+
+        function setupControls() {
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+            let touchStartDistance = 0;
+            let currentZoom = 8;
+            const minZoom = 4;
+            const maxZoom = 15;
+
+            function onMouseDown(e) {
+                if (e.button !== 0) return;
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+
+            function onMouseMove(e) {
+                if (!isDragging) return;
+                
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+                
+                const spherical = new THREE.Spherical();
+                spherical.setFromVector3(camera.position);
+                spherical.theta -= deltaX * 0.01;
+                spherical.phi += deltaY * 0.01;
+                spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi));
+                
+                camera.position.setFromSpherical(spherical);
+                camera.lookAt(0, 0, 0);
+                
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+
+            function onMouseUp() {
+                isDragging = false;
+            }
+
+            function onMouseWheel(e) {
+                e.preventDefault();
+                const zoomFactor = e.deltaY > 0 ? 1.1 : 0.9;
+                currentZoom = Math.max(minZoom, Math.min(maxZoom, currentZoom * zoomFactor));
+                updateCameraZoom();
+            }
+
+            function getTouchDistance(touches) {
+                const dx = touches[0].clientX - touches[1].clientX;
+                const dy = touches[0].clientY - touches[1].clientY;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+
+            function onTouchStart(e) {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    isDragging = false;
+                    touchStartDistance = getTouchDistance(e.touches);
+                }
+            }
+
+            function onTouchMove(e) {
+                e.preventDefault();
+                if (e.touches.length === 1 && isDragging) {
+                    const deltaX = e.touches[0].clientX - previousMousePosition.x;
+                    const deltaY = e.touches[0].clientY - previousMousePosition.y;
+                    
+                    const spherical = new THREE.Spherical();
+                    spherical.setFromVector3(camera.position);
+                    spherical.theta -= deltaX * 0.01;
+                    spherical.phi += deltaY * 0.01;
+                    spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi));
+                    
+                    camera.position.setFromSpherical(spherical);
+                    camera.lookAt(0, 0, 0);
+                    
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    const currentDistance = getTouchDistance(e.touches);
+                    const scale = touchStartDistance / currentDistance;
+                    currentZoom = Math.max(minZoom, Math.min(maxZoom, currentZoom * scale));
+                    updateCameraZoom();
+                    touchStartDistance = currentDistance;
+                }
+            }
+
+            function onTouchEnd() {
+                isDragging = false;
+            }
+
+            function updateCameraZoom() {
+                const spherical = new THREE.Spherical();
+                spherical.setFromVector3(camera.position);
+                spherical.radius = currentZoom;
+                camera.position.setFromSpherical(spherical);
+                camera.lookAt(0, 0, 0);
+            }
+
+            renderer.domElement.addEventListener('mousedown', onMouseDown);
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+            renderer.domElement.addEventListener('wheel', onMouseWheel, { passive: false });
+
+            renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: false });
+            renderer.domElement.addEventListener('touchmove', onTouchMove, { passive: false });
+            renderer.domElement.addEventListener('touchend', onTouchEnd);
+        }
+
+        function setupEventListeners() {
+            renderer.domElement.addEventListener('click', onMouseClick);
+            renderer.domElement.addEventListener('touchstart', onTouchClick, { passive: true });
+
+            document.getElementById('close-info').addEventListener('click', hideInfoPanel);
+
+            document.getElementById('mode-toggle').addEventListener('click', toggleMode);
+
+            document.querySelectorAll('.count-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.count-option').forEach(o => o.classList.remove('selected'));
+                    this.classList.add('selected');
+                    QuizSystem.setTargetCount(parseInt(this.dataset.count));
+                });
+            });
+
+            document.getElementById('start-btn').addEventListener('click', startGame);
+
+            document.getElementById('restart-btn').addEventListener('click', restartGame);
+            document.getElementById('explore-btn').addEventListener('click', exploreMode);
+
+            document.querySelectorAll('.leaderboard-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    document.querySelectorAll('.leaderboard-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    loadLeaderboard(this.dataset.type);
+                });
+            });
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onMouseClick(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            handleClick();
+        }
+
+        function onTouchClick(event) {
+            if (event.touches.length === 1) {
+                const touch = event.touches[0];
+                const rect = renderer.domElement.getBoundingClientRect();
+                mouse.x = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((touch.clientY - rect.top) / rect.height) * 2 + 1;
+            }
+        }
+
+        function handleClick() {
+            raycaster.setFromCamera(mouse, camera);
+            
+            const allOrganelleMeshes = [];
+            Object.keys(organelles).forEach(key => {
+                const organelle = organelles[key];
+                if (Array.isArray(organelle)) {
+                    organelle.forEach(m => allOrganelleMeshes.push(m));
+                } else if (organelle instanceof THREE.Group) {
+                    organelle.traverse(child => {
+                        if (child.isMesh) allOrganelleMeshes.push(child);
+                    });
+                } else {
+                    allOrganelleMeshes.push(organelle);
+                }
+            });
+
+            const intersects = raycaster.intersectObjects(allOrganelleMeshes);
+
+            if (intersects.length > 0) {
+                let clickedType = null;
+                let clickedObject = intersects[0].object;
+                
+                while (clickedObject) {
+                    if (clickedObject.userData && clickedObject.userData.type) {
+                        clickedType = clickedObject.userData.type;
+                        break;
+                    }
+                    clickedObject = clickedObject.parent;
+                }
+
+                if (clickedType && OrganelleData.getInfo(clickedType)) {
+                    if (gameMode === 'quiz') {
+                        handleQuizAnswer(clickedType);
+                    } else {
+                        showOrganelleInfo(clickedType);
+                    }
+                    highlightOrganelle(clickedType);
+                }
+            } else {
+                hideInfoPanel();
+                clearHighlight();
+            }
+        }
+
+        function highlightOrganelle(type) {
+            clearHighlight();
+            
+            const organelle = organelles[type];
+            if (!organelle) return;
+
+            highlightedOrganelle = type;
+            
+            const highlightMat = new THREE.MeshBasicMaterial({
+                color: 0x60a5fa,
+                transparent: true,
+                opacity: 0.4,
+                side: THREE.BackSide
+            });
+
+            if (Array.isArray(organelle)) {
+                organelle.forEach(m => {
+                    const highlight = new THREE.Mesh(m.geometry, highlightMat);
+                    highlight.scale.set(1.15, 1.15, 1.15);
+                    highlight.position.copy(m.position);
+                    highlight.rotation.copy(m.rotation);
+                    m.userData.originalMaterial = m.material;
+                    m.material = m.material.clone();
+                    m.material.emissive = new THREE.Color(0x60a5fa);
+                    m.material.emissiveIntensity = 0.8;
+                    m.parent.add(highlight);
+                    m.userData.highlightMesh = highlight;
+                });
+            } else if (organelle instanceof THREE.Group) {
+                const highlightMeshes = [];
+                organelle.traverse(child => {
+                    if (child.isMesh) {
+                        child.updateMatrixWorld(true);
+                        const worldPos = new THREE.Vector3();
+                        child.getWorldPosition(worldPos);
+                        const worldQuat = new THREE.Quaternion();
+                        child.getWorldQuaternion(worldQuat);
+                        const worldScale = new THREE.Vector3();
+                        child.getWorldScale(worldScale);
+                        
+                        const highlight = new THREE.Mesh(child.geometry, highlightMat);
+                        highlight.position.copy(worldPos);
+                        highlight.quaternion.copy(worldQuat);
+                        highlight.scale.multiplyScalar(1.15);
+                        
+                        scene.add(highlight);
+                        highlightMeshes.push(highlight);
+                        
+                        child.userData.originalMaterial = child.material;
+                        child.material = child.material.clone();
+                        child.material.emissive = new THREE.Color(0x60a5fa);
+                        child.material.emissiveIntensity = 0.8;
+                    }
+                });
+                organelle.userData.highlightMeshes = highlightMeshes;
+            } else {
+                const highlight = new THREE.Mesh(organelle.geometry, highlightMat);
+                highlight.scale.set(1.15, 1.15, 1.15);
+                highlight.position.copy(organelle.position);
+                highlight.rotation.copy(organelle.rotation);
+                organelle.userData.originalMaterial = organelle.material;
+                organelle.material = organelle.material.clone();
+                organelle.material.emissive = new THREE.Color(0x60a5fa);
+                organelle.material.emissiveIntensity = 0.8;
+                scene.add(highlight);
+                organelle.userData.highlightMesh = highlight;
+            }
+
+            setTimeout(() => {
+                if (highlightedOrganelle === type) {
+                    clearHighlight();
+                }
+            }, 1500);
+        }
+
+        function clearHighlight() {
+            if (!highlightedOrganelle) return;
+            
+            const organelle = organelles[highlightedOrganelle];
+            if (!organelle) {
+                highlightedOrganelle = null;
+                return;
+            }
+
+            if (Array.isArray(organelle)) {
+                organelle.forEach(m => {
+                    if (m.userData.originalMaterial) {
+                        m.material = m.userData.originalMaterial;
+                    }
+                    if (m.userData.highlightMesh) {
+                        m.parent.remove(m.userData.highlightMesh);
+                        m.userData.highlightMesh = null;
+                    }
+                });
+            } else if (organelle instanceof THREE.Group) {
+                if (organelle.userData.highlightMeshes) {
+                    organelle.userData.highlightMeshes.forEach(highlight => {
+                        scene.remove(highlight);
+                    });
+                    organelle.userData.highlightMeshes = null;
+                }
+                organelle.traverse(child => {
+                    if (child.isMesh && child.userData.originalMaterial) {
+                        child.material = child.userData.originalMaterial;
+                    }
+                });
+            } else {
+                if (organelle.userData.originalMaterial) {
+                    organelle.material = organelle.userData.originalMaterial;
+                }
+                if (organelle.userData.highlightMesh) {
+                    scene.remove(organelle.userData.highlightMesh);
+                    organelle.userData.highlightMesh = null;
+                }
+            }
+            
+            highlightedOrganelle = null;
+        }
+
+        function showOrganelleInfo(type) {
+            const name = OrganelleData.getName(type);
+            const desc = OrganelleData.getDescription(type);
+            if (!name) return;
+
+            document.getElementById('organelle-name').textContent = name;
+            document.getElementById('organelle-desc').textContent = desc;
+            document.getElementById('info-panel').classList.add('visible');
+        }
+
+        function hideInfoPanel() {
+            document.getElementById('info-panel').classList.remove('visible');
+        }
+
+        function toggleMode() {
+            if (gameMode === 'explore') {
+                startQuizMode();
+            } else {
+                endQuizMode(false);
+            }
+        }
+
+        function startQuizMode() {
+            gameMode = 'quiz';
+            QuizSystem.reset();
+            gameStartTime = Date.now();
+            updateUI();
+            
+            document.getElementById('mode-text').textContent = '问答模式';
+            document.getElementById('mode-indicator').classList.add('quiz');
+            document.getElementById('mode-toggle').style.background = 'rgba(245, 158, 11, 0.3)';
+            
+            hideInfoPanel();
+            nextQuestion();
+        }
+
+        function endQuizMode(showResults = true) {
+            gameMode = 'explore';
+            
+            document.getElementById('mode-text').textContent = '探索模式';
+            document.getElementById('mode-indicator').classList.remove('quiz');
+            document.getElementById('question-panel').classList.remove('visible');
+            document.getElementById('mode-toggle').style.background = '';
+            
+            if (showResults) {
+                const timeSpent = Math.floor((Date.now() - gameStartTime) / 1000);
+                saveGameResult(timeSpent);
+                showGameOver(timeSpent);
+            }
+        }
+
+        function nextQuestion() {
+            if (!QuizSystem.hasMoreQuestions()) {
+                endQuizMode(true);
+                return;
+            }
+
+            const questionData = QuizSystem.nextQuestion();
+            if (!questionData) {
+                endQuizMode(true);
+                return;
+            }
+
+            if (questionData.type === 'choice') {
+                showChoiceQuestion(questionData.question);
+            } else {
+                showDirectQuestion(questionData.question);
+            }
+
+            document.getElementById('question-panel').classList.add('visible');
+        }
+
+        function showDirectQuestion(question) {
+            document.getElementById('question-type').textContent = '🎯 直接提问';
+            document.getElementById('question-text').textContent = question.text;
+            document.getElementById('question-hint').textContent = '点击正确的细胞器来作答';
+            document.getElementById('question-hint').style.color = '#94a3b8';
+            document.getElementById('options-container').innerHTML = '';
+        }
+
+        function showChoiceQuestion(question) {
+            document.getElementById('question-type').textContent = '📋 选择题';
+            document.getElementById('question-text').textContent = question.text;
+            document.getElementById('question-hint').textContent = '⚠️ 请先选择选项，再点击对应细胞器确认';
+            document.getElementById('question-hint').style.color = '#94a3b8';
+            
+            const options = QuizSystem.generateOptions(question.answer);
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            
+            options.forEach((type, index) => {
+                const btn = document.createElement('div');
+                btn.className = 'option-btn';
+                btn.textContent = String.fromCharCode(65 + index) + '. ' + OrganelleData.getName(type);
+                btn.dataset.answer = type;
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.option-btn').forEach(b => {
+                        b.style.background = 'rgba(59, 130, 246, 0.2)';
+                        b.style.borderColor = 'rgba(59, 130, 246, 0.5)';
+                        delete b.dataset.selected;
+                    });
+                    this.style.background = 'rgba(74, 222, 128, 0.3)';
+                    this.style.borderColor = 'rgba(74, 222, 128, 0.8)';
+                    this.dataset.selected = 'true';
+                    QuizSystem.selectOption(this.dataset.answer);
+                    document.getElementById('question-hint').textContent = '✓ 已选择选项，请点击对应细胞器确认答案';
+                    document.getElementById('question-hint').style.color = '#4ade80';
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function handleQuizAnswer(clickedType) {
+            const currentQuestion = QuizSystem.getCurrentQuestion();
+            if (!currentQuestion) return;
+
+            const result = QuizSystem.checkAnswer(clickedType);
+            
+            if (!result.valid) {
+                if (result.type === 'no_option') {
+                    showFeedback('请先选择选项！', 'wrong');
+                    setTimeout(() => {
+                        const hint = document.getElementById('question-hint');
+                        hint.textContent = '⚠️ 请先选择选项，再点击对应细胞器确认';
+                        hint.style.color = '#f87171';
+                        setTimeout(() => {
+                            hint.style.color = '#94a3b8';
+                        }, 1000);
+                    }, 500);
+                } else if (result.type === 'mismatch') {
+                    showFeedback('选择与点击不匹配！', 'wrong');
+                }
+                return;
+            }
+
+            if (result.correct) {
+                showFeedback('正确！ +' + ScoreSystem.getPointsPerCorrect(), 'correct');
+            } else {
+                showFeedback('错误', 'wrong');
+            }
+
+            updateUI();
+
+            setTimeout(() => {
+                nextQuestion();
+            }, 1500);
+        }
+
+        function showFeedback(text, type) {
+            const feedback = document.getElementById('feedback');
+            feedback.textContent = text;
+            feedback.className = type + ' show';
+            
+            setTimeout(() => {
+                feedback.classList.remove('show');
+            }, 1000);
+        }
+
+        function updateUI() {
+            const stats = ScoreSystem.getStats();
+            document.getElementById('score-value').textContent = stats.score;
+            document.getElementById('correct-count').textContent = stats.correctCount;
+            document.getElementById('total-count').textContent = stats.totalQuestions;
+            document.getElementById('accuracy').textContent = stats.accuracy + '%';
+        }
+
+        function startGame() {
+            const nameInput = document.getElementById('player-name').value.trim();
+            playerName = nameInput || '匿名玩家';
+            
+            document.getElementById('start-panel').classList.add('hidden');
+            startQuizMode();
+        }
+
+        function restartGame() {
+            document.getElementById('game-over-panel').classList.remove('visible');
+            startQuizMode();
+        }
+
+        function exploreMode() {
+            document.getElementById('game-over-panel').classList.remove('visible');
+            gameMode = 'explore';
+            document.getElementById('mode-text').textContent = '探索模式';
+            document.getElementById('mode-indicator').classList.remove('quiz');
+            document.getElementById('question-panel').classList.remove('visible');
+        }
+
+        async function saveGameResult(timeSpent) {
+            const stats = ScoreSystem.getStats();
+            
+            try {
+                await fetch('/api/records', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        player_name: playerName,
+                        score: stats.score,
+                        correct_count: stats.correctCount,
+                        total_questions: stats.totalQuestions,
+                        time_spent: timeSpent
+                    })
+                });
+            } catch (err) {
+                console.log('无法连接到服务器，成绩保存失败');
+            }
+        }
+
+        async function loadLeaderboard(type = 'score') {
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #64748b;">加载中...</td></tr>';
+            
+            try {
+                const response = await fetch(`/api/leaderboard/${type}`);
+                const data = await response.json();
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #64748b;">暂无记录</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = data.map((record, index) => {
+                    let rankClass = '';
+                    if (index === 0) rankClass = 'gold';
+                    else if (index === 1) rankClass = 'silver';
+                    else if (index === 2) rankClass = 'bronze';
+                    
+                    return `
+                        <tr>
+                            <td class="rank-num ${rankClass}">${index + 1}</td>
+                            <td>${record.player_name}</td>
+                            <td style="color: #ffd700;">${record.score}</td>
+                            <td style="color: #4ade80;">${record.accuracy}%</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #f87171;">无法加载排行榜</td></tr>';
+            }
+        }
+
+        function showGameOver(timeSpent) {
+            const stats = ScoreSystem.getStats();
+            
+            document.getElementById('final-score').textContent = stats.score;
+            document.getElementById('final-correct').textContent = `${stats.correctCount}/${stats.totalQuestions}`;
+            document.getElementById('final-accuracy').textContent = stats.accuracy + '%';
+            document.getElementById('final-time').textContent = formatTime(timeSpent);
+            
+            document.getElementById('game-over-panel').classList.add('visible');
+            loadLeaderboard('score');
+        }
+
+        function formatTime(seconds) {
+            if (seconds < 60) return seconds + '秒';
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}分${secs}秒`;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            
+            const time = Date.now() * 0.0001;
+            
+            if (organelles.nucleus) {
+                organelles.nucleus.rotation.y += 0.002;
+            }
+            
+            if (organelles.mitochondria) {
+                organelles.mitochondria.forEach((m, i) => {
+                    m.rotation.x += 0.003 + i * 0.001;
+                    m.rotation.z += 0.002;
+                });
+            }
+            
+            if (organelles.endoplasmic) {
+                organelles.endoplasmic.rotation.y = Math.sin(time * 2) * 0.1;
+            }
+            
+            if (organelles.golgi) {
+                organelles.golgi.rotation.y = Math.cos(time * 1.5) * 0.05;
+            }
+            
+            scene.children.forEach(child => {
+                if (child.userData && child.userData.type === 'particles') {
+                    child.rotation.y += child.userData.rotationSpeed;
+                }
+            });
+            
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
